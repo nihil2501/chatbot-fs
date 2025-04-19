@@ -1,0 +1,7 @@
+- File organization
+  - Positional names
+  - External-ID-based names
+- Scaffold process
+  - Bash scripts corresponding to the events we anticipate
+  - Translation to a real language
+  - Invocable from an actual usage site (some dir elsewhere)
