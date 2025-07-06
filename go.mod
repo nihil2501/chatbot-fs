@@ -2,8 +2,6 @@ module chatbot-fs
 
 go 1.24.4
 
-require github.com/joho/godotenv v1.5.1
-
 require (
 	github.com/openai/openai-go v1.8.2
 	github.com/tidwall/gjson v1.14.4 // indirect

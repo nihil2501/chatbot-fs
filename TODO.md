@@ -1,0 +1,21 @@
+- Dev scripts
+  - Sub for `go build`
+- CLI
+  - Start
+  - Resume
+  - Delete
+  - List
+  - Config
+     - Instructions
+- golang
+  - Singletons?
+- LLM
+  - Streaming
+- Data structures
+  - Markdown view
+  - Resumption
+  - Directories & files
+- Tests
+  - VCR
+- Distribution
+  - Cross platform

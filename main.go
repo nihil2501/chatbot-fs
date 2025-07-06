@@ -2,99 +2,86 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"io"
-	"log"
-	"net/http"
 	"os"
-	"strings"
+	"path/filepath"
 	"time"
 
-	"github.com/joho/godotenv"
 	"github.com/openai/openai-go"
+	"github.com/openai/openai-go/option"
 	"github.com/openai/openai-go/responses"
 )
 
-const openaiApiUrl = "https://api.openai.com/v1/chat/completions"
+const model = openai.ChatModelGPT4_1
+const maxOutputTokens = 1000
+const chatDir = ".chatbot-fs"
+const configFilePath = ".config/chatbot-fs/config.json"
+
+type Config struct {
+	OpenAIApiKey string `json:"openaiApiKey"`
+}
 
 func main() {
-	err := godotenv.Load()
-	if err != nil {
-		log.Fatal(err)
+	now := time.Now().UnixMilli()
+
+	client := createClient()
+	output := createResponse(client, "so what's the deal w/ the context object that gets used in go's net http std lib??")
+
+	dir := fmt.Sprintf("%s/%d", chatDir, now)
+	if err := os.MkdirAll(dir, 0755); err != nil {
+		panic(err)
 	}
 
-	// body1 := createChatCompletion("{}")
-	// fmt.Println(body1)
-
-	body2 := createResponse("this was my first input")
-	fmt.Println(body2)
+	filePath := filepath.Join(dir, "chat.md")
+	if err := os.WriteFile(filePath, []byte(output), 0644); err != nil {
+		panic(err)
+	}
 }
 
-func createResponse(input string) string {
-	client := openai.NewClient()
-	ctx := context.TODO()
-	defaultParams := responses.ResponseNewParams{
-		Model:           openai.ChatModelGPT4_1,
-		MaxOutputTokens: openai.Int(100),
-	}
-
-	paramsFirst := defaultParams
-	paramsFirst.Input = responses.ResponseNewParamsInputUnion{
-		OfString: openai.String(input),
-	}
-
-	res, err := client.Responses.New(ctx, paramsFirst)
+func createClient() openai.Client {
+	homeDir, err := os.UserHomeDir()
 	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 
-	paramsSecond := defaultParams
-	paramsSecond.PreviousResponseID = openai.String(res.ID)
-	paramsSecond.Input = responses.ResponseNewParamsInputUnion{
-		OfString: openai.String("repeat back my first input but in reverse"),
-	}
-
-	res, err = client.Responses.New(ctx, paramsSecond)
+	configFile, err := os.Open(filepath.Join(homeDir, configFilePath))
 	if err != nil {
-		log.Fatal(err)
-	}
-
-	return res.OutputText()
-}
-
-func createChatCompletion(reqBodyString string) string {
-	reqBody := strings.NewReader(reqBodyString)
-	req, err := http.NewRequest("POST", openaiApiUrl, reqBody)
-	if err != nil {
-		log.Fatal(err)
-	}
-
-	openaiApiKey := os.Getenv("OPENAI_API_KEY")
-	req.Header.Add("Authorization", fmt.Sprintf("Bearer %v", openaiApiKey))
-	req.Header.Add("Content-Type", "application/json; charset=utf-8")
-
-	client := http.Client{Timeout: 10 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 
 	defer func() {
-		err = resp.Body.Close()
-		if err != nil {
-			log.Fatal(err)
+		if err := configFile.Close(); err != nil {
+			panic(err)
 		}
 	}()
 
-	bodyBytes, err := io.ReadAll(resp.Body)
+	var cfg Config
+	if err := json.NewDecoder(configFile).Decode(&cfg); err != nil {
+		panic(err)
+	}
+
+	client := openai.NewClient(option.WithAPIKey(cfg.OpenAIApiKey))
+	return client
+}
+
+func createResponse(client openai.Client, input string) string {
+	ctx := context.Background()
+	defaultParams := responses.ResponseNewParams{
+		Model:           model,
+		MaxOutputTokens: openai.Int(maxOutputTokens),
+	}
+
+	params := defaultParams
+	params.Input = responses.ResponseNewParamsInputUnion{
+		OfString: openai.String(input),
+	}
+
+	res, err := client.Responses.New(ctx, params)
 	if err != nil {
-		log.Fatal(err)
+		panic(err)
 	}
 
-	body := string(bodyBytes)
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		log.Fatal(resp.Status, body)
-	}
-
-	return body
+	output := res.OutputText()
+	return output
 }
