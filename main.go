@@ -26,7 +26,7 @@ func main() {
 	now := time.Now().UnixMilli()
 
 	client := createClient()
-	output := createResponse(client, "so what's the deal w/ the context object that gets used in go's net http std lib??")
+	output := createResponse(client, "testing 1, 2, 3")
 
 	dir := fmt.Sprintf("%s/%d", chatDir, now)
 	if err := os.MkdirAll(dir, 0755); err != nil {
